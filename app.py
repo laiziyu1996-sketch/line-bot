@@ -1,4 +1,4 @@
-"""LINE shared expense bot V4.3: flexible trigger and bill parsing."""
+"""LINE shared expense bot V4.4"""
 import logging
 import os
 import re
@@ -27,11 +27,8 @@ CATEGORY_ALIASES = (
     ('房租', ('房租', '租金')),
     ('其他費用', ('其他費用', '雜費')),
 )
-# Match the amount label and then accept punctuation, whitespace, currency symbols, and comma-separated digits.
 AMOUNT_RE = re.compile(r'(?:應\s*繳\s*(?:總\s*)?(?:金\s*額|全\s*額|費\s*用)?|帳\s*單\s*(?:總\s*)?金\s*額|總\s*費\s*用|費\s*用\s*總\s*額|總\s*金\s*額|合\s*計|金\s*額)\s*[:=：為是]?\s*(?:NTD|NT\$|TWD|\$)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:元|塊)?', re.I)
-# Allow category + total in one line, e.g.「瓦斯費317元」, but not arbitrary unlabelled numbers.
 CATEGORY_AMOUNT_RE = re.compile(r'(?:瓦斯|天然氣|電費|水費|管理費|網路費|清潔費|房租|租金)\s*(?:總共|共|為|:|：)?\s*(?:NT\$|\$)?\s*([0-9][0-9,]*)\s*元')
-# Require explicit '天' to avoid treating bill amount as a person's days.
 PERSON_RE = re.compile(r'([^\s,:;。\d\-、，]{1,12})\s*[:：]\s*(\d+(?:\.\d+)?)\s*天')
 PERIOD_RE = re.compile(r'共\s*(\d+)\s*天')
 
@@ -71,8 +68,6 @@ def parse_message(raw):
         total = Decimal(amount_match.group(1).replace(',', ''))
     except InvalidOperation:
         return '應繳金額格式不正確，請使用數字。'
-    # Split at line breaks and Chinese list separators; parse names in each segment.
-    # Ignore date lines and labels, and never use the total bill amount as a person's day count.
     people = []
     seen = set()
     for segment in re.split(r'[\n\r、，,;；]+', text):
@@ -103,7 +98,7 @@ def parse_message(raw):
 
 @app.get('/')
 def home():
-    return 'LINE expense bot V4.3 running', 200
+    return 'LINE expense bot V4.4 running', 200
 
 
 @app.post('/callback')
@@ -126,7 +121,15 @@ def callback():
 if handler:
     @handler.add(MessageEvent, message=TextMessageContent)
     def on_text(event):
-        response = parse_message(event.message.text)
+        if event.message.text.strip() == '查詢群組ID':
+            group_id = getattr(event.source, 'group_id', None)
+            if group_id:
+                logger.info('GROUP_ID: %s', group_id)
+                response = '群組ID已記錄，請至Render Logs查看。'
+            else:
+                response = '請在LINE群組內使用此指令。'
+        else:
+            response = parse_message(event.message.text)
         if response is None:
             return
         try:
