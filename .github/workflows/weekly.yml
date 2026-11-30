@@ -1,15 +1,20 @@
+
 name: Weekly cleaning LINE reminder
+
 on:
   schedule:
     - cron: '0 1 * * 1'
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
     inputs:
       preview:
         description: Preview only (no LINE message)
         type: boolean
         default: true
+
 permissions:
   contents: read
+
 jobs:
   push:
     runs-on: ubuntu-latest
@@ -22,6 +27,6 @@ jobs:
         env:
           LINE_GROUP_ID: ${{ secrets.LINE_GROUP_ID }}
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
-          PREVIEW: ${{ inputs.preview && '1' || '0' }}
+          PREVIEW: ${{ (github.event_name == 'schedule' && github.event.schedule != '0 1 * * 1' || inputs.preview) && '1' || '0' }}
         run: |
           python weekly_push.py
